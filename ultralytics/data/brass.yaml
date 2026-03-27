@@ -1,0 +1,8 @@
+train: /080038/brassnut2500/images/training
+val: /080038/brassnut2500/images/validation
+
+# Classes
+names:
+  0: quesun
+  1: wuzi
+  

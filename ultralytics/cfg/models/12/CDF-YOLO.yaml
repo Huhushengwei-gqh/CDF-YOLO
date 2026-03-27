@@ -1,0 +1,44 @@
+# YOLOv12-Phoenix 🚀, An advanced model for high-precision defect detection.
+# Custom-designed for SCI publication.
+
+# Parameters
+nc: 6 # 你的缺陷类别数量是6 (crazing, inclusion, patches, scratches, rolled-in_scale, pitted_surface)
+scales: # model compound scaling constants, i.e. 'model=yolov12n.yaml' will call yolov12.yaml with scale 'n'
+  # [depth, width, max_channels]
+  # 我们以n为基础进行修改，但你也可以定义自己的尺寸
+  n: [0.50, 0.25, 1024]
+
+# YOLO12-Phoenix backbone
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, Conv,  [64, 3, 2]] # 0-P1/2
+  - [-1, 1, Conv,  [128, 3, 2, 1, 2]] # 1-P2/4
+  - [-1, 2, C3k2,  [256, False, 0.25]]
+  - [-1, 1, Conv,  [256, 3, 2, 1, 4]] # 3-P3/8, savelist index 4
+  - [-1, 2, C3k2,  [512, False, 0.25]]
+  - [-1, 1, Conv,  [512, 3, 2]] # 5-P4/16
+  # ↓↓↓↓↓↓【创新点1】用我们的多尺度模块替换深层特征提取器 ↓↓↓↓↓↓
+  - [-1, 4, C2f_DCPB, [512, True]]  # 6, savelist index 6
+  - [-1, 1, Conv,  [1024, 3, 2]] # 7-P5/32
+  - [-1, 4, C2f_DCPB, [1024, True]]  # 6, savelist index 6
+
+# YOLO12-Phoenix head (neck)
+head:
+  - [-1, 1, Dy_Sample, []]
+  - [[-1, 6], 1, Concat, [1]] # cat backbone P4
+  - [-1, 2, A2C2f, [512, False, -1]] # 11
+
+  - [-1, 1, Dy_Sample, []]
+  - [[-1, 4], 1, Concat, [1]] # cat backbone P3
+  # ↓↓↓↓↓↓【创新点2】在高分辨率路径上，用我们的精细粒度模块替换 ↓↓↓↓↓↓
+  - [-1, 2, FAN_Block, []] # 14 - 用FAN_Block处理细节最丰富的P3特征融合结果
+
+  - [-1, 1, Conv, [256, 3, 2]]
+  - [[-1, 11], 1, Concat, [1]] # cat head P4
+  - [-1, 2, A2C2f, [512, False, -1]] # 17
+
+  - [-1, 1, Conv, [512, 3, 2]]
+  - [[-1, 8], 1, Concat, [1]] # cat head P5
+  - [-1, 2, C3k2, [1024, True]] # 20 (P5/32-large)
+
+  - [[14, 17, 20], 1, Detect, [nc]] # Detect(P3, P4, P5)
